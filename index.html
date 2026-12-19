@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Zümrüt Hybrid • WhatsApp Paket (Ekran Paylaşımsız)</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap');
+
+        :root {
+            --p-green: #00ab66;
+            --p-grad: linear-gradient(135deg, #00ab66, #00875f);
+            --ptt-active: linear-gradient(135deg, #ef4444, #b91c1c);
+            --bg: #ffffff;
+            --surface: #f8fafc;
+            --txt: #0f172a;
+            --txt-m: #64748b;
+            --bubble-them: #f1f5f9;
+            --border: rgba(148,163,184,0.16);
+        }
+
+        [data-theme="dark"] {
+            --bg: #020617;
+            --surface: #0f172a;
+            --txt: #f1f5f9;
+            --txt-m: #94a3b8;
+            --bubble-them: #1e293b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; }
+        body { background: var(--bg); color: var(--txt); height: 100dvh; min-height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+
+        header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: var(--bg); border-bottom: 1px solid var(--border); z-index: 10; flex-shrink: 0; }
+        .logo { font-weight: 800; font-size: 21px; background: var(--p-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        #app { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+        .view { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; transition: 0.24s ease; background: var(--bg); }
+        .hidden-left { transform: translateX(-100%); opacity: 0; pointer-events: none; }
+        .hidden-right { transform: translateX(100%); opacity: 0; pointer-events: none; }
+
+        #list-view, #chat-view { display: flex; flex-direction: column; }
+
+        .stories { display: flex; gap: 12px; padding: 11px 15px; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; border-bottom: 1px solid rgba(148,163,184,0.09); }
+        .story-item { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 62px; cursor: pointer; }
+        .story-circle { width: 52px; height: 52px; border-radius: 50%; padding: 3px; background: rgba(148,163,184,0.35); position: relative; }
+        .story-circle.has-story { background: var(--p-grad); }
+        .story-circle.group { background: linear-gradient(135deg, #0284c7, #00ab66); }
+        .story-circle div { width: 100%; height: 100%; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; font-weight: 700; border: 2px solid var(--bg); overflow: hidden; }
+        .story-plus-badge { position: absolute; right: -2px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--p-green); color: #fff; font-size: 13px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); }
+
+        .list-search { padding: 8px 14px; background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+        .list-search input { width: 100%; border: none; background: var(--surface); color: var(--txt); padding: 9px 13px; border-radius: 12px; outline: none; font-size: 14px; user-select: text; }
+
+        .chat-list { padding: 6px 0; overflow-y: auto; flex: 1; min-height: 0; }
+        .chat-item { display: flex; align-items: center; gap: 13px; padding: 11px 16px; border-radius: 16px; margin: 0 6px; cursor: pointer; }
+        .chat-item:active { background: var(--surface); transform: scale(0.985); }
+        .badge-count { background: var(--p-green); color: #fff; font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 999px; }
+
+        .chat-header { display: flex; align-items: center; gap: 5px; padding: 9px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+        .back-btn { font-size: 25px; padding-right: 3px; cursor: pointer; }
+        .icon-btn { background: var(--surface); border: none; color: var(--txt); width: 33px; height: 33px; border-radius: 50%; font-size: 15px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
+        .icon-btn.active { background: var(--p-green); color: #fff; }
+
+        .bar-strip { display: none; padding: 7px 12px; gap: 8px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; align-items: center; }
+        .bar-strip.open { display: flex; }
+        .bar-strip input { flex: 1; border: none; background: var(--bg); color: var(--txt); padding: 7px 11px; border-radius: 11px; outline: none; font-size: 14px; user-select: text; }
+
+        .pinned-banner { display: none; padding: 7px 13px; background: var(--surface); border-bottom: 1px solid rgba(0,171,102,0.22); font-size: 12.5px; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; cursor: pointer; }
+        .pinned-banner.open { display: flex; }
+
+        #message-area { flex: 1; min-height: 0; overflow-y: auto; padding: 13px; display: flex; flex-direction: column; gap: 9px; }
+        .msg { max-width: 84%; padding: 9px 12px; border-radius: 17px; font-size: 14.5px; line-height: 1.4; word-wrap: break-word; }
+        .msg.me { align-self: flex-end; background: var(--p-grad); color: #fff; border-bottom-right-radius: 4px; }
+        .msg.them { align-self: flex-start; background: var(--bubble-them); color: var(--txt); border-bottom-left-radius: 4px; }
+        .msg.highlight { outline: 2px solid #f59e0b; }
+
+        .msg-sender { font-size: 11px; font-weight: 700; opacity: 0.85; margin-bottom: 2px; }
+        .msg-quote { border-left: 3px solid rgba(255,255,255,0.65); background: rgba(0,0,0,0.14); padding: 4px 8px; border-radius: 7px; font-size: 12px; margin-bottom: 5px; }
+        .msg.them .msg-quote { border-left-color: var(--p-green); background: rgba(148,163,184,0.16); }
+        .msg-meta { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10.5px; opacity: 0.88; margin-top: 4px; }
+        .tick-read { color: #bae6fd; font-weight: 800; }
+
+        .msg-actions { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+        .msg-chip-btn { background: rgba(0,0,0,0.15); border: none; color: inherit; border-radius: 999px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
+        .msg.them .msg-chip-btn { background: rgba(148,163,184,0.2); }
+        .reactions-row { display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
+        .reaction-pill { background: rgba(0,0,0,0.18); padding: 1px 6px; border-radius: 999px; font-size: 11.5px; }
+
+        .msg-img { max-width: 220px; max-height: 230px; border-radius: 12px; display: block; margin-bottom: 5px; object-fit: cover; cursor: pointer; }
+        .msg audio { width: 205px; height: 34px; margin-top: 2px; }
+        .file-card { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,0.12); padding: 8px 10px; border-radius: 12px; }
+        .file-dl { background: rgba(255,255,255,0.22); color: inherit; text-decoration: none; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
+        .emoji-strip { display: none; padding: 6px 12px; gap: 10px; background: var(--surface); border-top: 1px solid var(--border); overflow-x: auto; flex-shrink: 0; }
+        .emoji-strip.open { display: flex; }
+        .emoji-strip span { font-size: 20px; cursor: pointer; }
+
+        .input-bar { padding: 9px 10px calc(9px + env(safe-area-inset-bottom)); display: flex; gap: 6px; align-items: center; background: var(--bg); border-top: 1px solid var(--border); flex-shrink: 0; }
+        .input-wrapper { flex: 1; min-width: 0; background: var(--surface); border-radius: 22px; display: flex; align-items: center; padding: 3px 8px; }
+        .input-wrapper input { flex: 1; min-width: 0; border: none; background: none; padding: 8px 6px; color: var(--txt); outline: none; font-size: 15px; user-select: text; }
+        .attach-btn { background: none; border: none; font-size: 17px; cursor: pointer; padding: 3px; color: var(--txt-m); }
+
+        .send-btn, .ptt-mini-btn, .voice-msg-btn { width: 38px; height: 38px; border-radius: 50%; border: none; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0; }
+        .send-btn { background: var(--p-grad); }
+        .voice-msg-btn { background: #0284c7; }
+        .voice-msg-btn.recording { background: var(--ptt-active); }
+        .ptt-mini-btn { background: #334155; touch-action: none; }
+        .ptt-mini-btn.recording { background: var(--ptt-active); transform: scale(1.08); }
+
+        nav { display: flex; justify-content: space-around; padding: 9px 6px calc(9px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--bg); flex-shrink: 0; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; color: var(--txt-m); font-size: 11px; font-weight: 600; cursor: pointer; }
+        .nav-item.active { color: var(--p-green); }
+
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(2,6,23,0.92); backdrop-filter: blur(10px); z-index: 920; display: none; flex-direction: column; justify-content: space-between; padding: 22px 18px calc(28px + env(safe-area-inset-bottom)); color: #f8fafc; }
+        .modal-backdrop.open { display: flex; }
+        .box-card { width: 100%; max-width: 450px; margin: auto; background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 11px; max-height: 78dvh; overflow-y: auto; }
+        .box-card input, .box-card textarea { width: 100%; border-radius: 12px; border: 1px solid rgba(255,255,255,0.15); background: #1e293b; color: #fff; padding: 10px 12px; font-size: 14px; outline: none; user-select: text; }
+        .box-card textarea { min-height: 86px; resize: none; }
+        .primary-pill { background: var(--p-grad); color: #fff; border: none; padding: 11px 15px; border-radius: 13px; font-weight: 700; cursor: pointer; }
+        .secondary-pill { background: rgba(255,255,255,0.12); color: #fff; border: none; padding: 9px 12px; border-radius: 12px; font-weight: 600; font-size: 12.5px; cursor: pointer; }
+        .danger-pill { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); padding: 9px 12px; border-radius: 12px; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+
+        .story-viewer-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 14px; }
+        .story-viewer-body img { max-width: 100%; max-height: 60dvh; border-radius: 18px; object-fit: contain; }
+
+        #radio-modal { position: fixed; inset: 0; background: rgba(2,6,23,0.95); z-index: 940; display: none; flex-direction: column; justify-content: space-between; padding: 28px 24px calc(40px + env(safe-area-inset-bottom)); color: #f8fafc; }
+        #radio-modal.open { display: flex; }
+        .radio-badge { background: rgba(0,171,102,0.2); color: #34d399; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+        .radio-badge.tx { background: rgba(239,68,68,0.25); color: #fca5a5; }
+        .radio-center { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+        .meter-wrap { width: 220px; height: 10px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; }
+        .meter-bar { width: 0%; height: 100%; background: var(--p-grad); }
+        .meter-bar.tx { background: var(--ptt-active); }
+        .ptt-big-btn { width: 160px; height: 160px; border-radius: 50%; border: 6px solid rgba(255,255,255,0.15); background: var(--p-grad); color: #fff; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; touch-action: none; }
+        .ptt-big-btn.recording { background: var(--ptt-active); transform: scale(1.06); }
+
+        #video-modal { position: fixed; inset: 0; background: #020617; z-index: 960; display: none; flex-direction: column; justify-content: space-between; color: #f8fafc; }
+        #video-modal.open { display: flex; }
+        #remote-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #090d16; }
+        #local-video { position: absolute; top: 76px; right: 16px; width: 112px; height: 156px; border-radius: 16px; object-fit: cover; background: #1e293b; border: 2px solid rgba(255,255,255,0.25); z-index: 3; transform: scaleX(-1); }
+        .video-top-bar { position: relative; z-index: 4; display: flex; justify-content: space-between; align-items: center; padding: 18px; background: linear-gradient(to bottom, rgba(2,6,23,0.75), transparent); }
+        .video-controls { position: relative; z-index: 4; display: flex; justify-content: center; gap: 16px; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(2,6,23,0.85), transparent); }
+        .vc-btn { width: 54px; height: 54px; border-radius: 50%; border: none; background: rgba(255,255,255,0.16); color: #fff; font-size: 21px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .vc-btn.off { background: rgba(239,68,68,0.85); }
+        .vc-btn.hangup { background: #ef4444; width: 64px; border-radius: 28px; }
+
+        #incoming-video-modal { position: fixed; inset: 0; background: rgba(2,6,23,0.95); z-index: 980; display: none; flex-direction: column; align-items: center; justify-content: space-between; padding: 64px 24px calc(56px + env(safe-area-inset-bottom)); color: #f8fafc; text-align: center; }
+        #incoming-video-modal.open { display: flex; }
+        .ring-avatar { width: 92px; height: 92px; border-radius: 50%; background: var(--p-grad); display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 800; }
+        .incoming-actions { display: flex; gap: 36px; }
+        .ans-btn, .rej-btn { width: 66px; height: 66px; border-radius: 50%; border: none; color: #fff; font-size: 26px; cursor: pointer; }
+        .ans-btn { background: #10b981; }
+        .rej-btn { background: #ef4444; }
+
+        #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,0.94); z-index: 995; display: none; align-items: center; justify-content: center; padding: 20px; }
+        #lightbox.open { display: flex; }
+        #lightbox img { max-width: 100%; max-height: 90dvh; border-radius: 14px; }
+
+        #toast { position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-140px); width: 92%; max-width: 500px; background: var(--surface); padding: 13px 15px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); z-index: 1000; transition: 0.35s; border-left: 5px solid var(--p-green); color: var(--txt); font-size: 13.5px; }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body data-theme="light">
+
+<div id="toast">Hazır</div>
+
+<header id="app-header">
+    <div class="logo">Zümrüt</div>
+    <div style="display:flex; gap:9px; align-items:center;">
+        <button class="icon-btn" onclick="openGroupModal()" title="Grup Kur">👥</button>
+        <button class="icon-btn" onclick="openStarredModal()" title="Yıldızlı Mesajlar">⭐</button>
+        <span onclick="toggleTheme()" style="font-size:20px; cursor:pointer;">🌓</span>
+        <div id="my-num-display" style="font-size:12px; color:var(--txt-m); font-weight:700; background:var(--surface); padding:4px 8px; border-radius:8px;">...</div>
+    </div>
+</header>
+
+<div id="app">
+    <div id="list-view" class="view">
+        <div class="stories" id="stories-area"></div>
+        <div class="list-search">
+            <input type="text" id="list-search-input" placeholder="Sohbet veya grup ara..." oninput="render()">
+        </div>
+        <div class="chat-list" id="chat-list"></div>
+    </div>
+
+    <div id="chat-view" class="view hidden-right">
+        <div class="chat-header">
+            <span class="back-btn" onclick="closeChat()">‹</span>
+            <div class="story-circle" style="width:36px; height:36px; flex-shrink:0;"><div id="target-avatar">?</div></div>
+            <div style="flex:1; min-width:0;">
+                <div id="target-name" style="font-weight:700; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">İsim</div>
+                <div id="conn-status" style="font-size:11px; color:var(--p-green);">Hazır</div>
+            </div>
+            <button class="icon-btn" id="search-toggle-btn" onclick="toggleSearchBar()" title="Ara">🔍</button>
+            <button class="icon-btn" onclick="startVideoCall()" title="Görüntülü Arama">📹</button>
+            <button class="icon-btn" onclick="openRadio()" title="Telsiz">📻</button>
+            <button class="icon-btn" onclick="openChatSettingsModal()" title="Sohbet Ayarları">⋮</button>
+        </div>
+
+        <div class="bar-strip" id="search-bar">
+            <input type="text" id="search-input" placeholder="Mesajlarda ara..." oninput="renderMessages()">
+            <button class="icon-btn" id="starred-filter-btn" onclick="toggleStarredFilter()" title="Sadece Yıldızlı">⭐</button>
+            <button class="icon-btn" onclick="toggleSearchBar()">✕</button>
+        </div>
+
+        <div class="pinned-banner" id="pinned-banner" onclick="jumpToPinned()">
+            <span id="pinned-text" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">📌 Sabitlenen mesaj</span>
+            <span style="font-size:11px; color:var(--p-green); font-weight:700;">Git</span>
+        </div>
+
+        <div id="message-area"></div>
+
+        <div class="bar-strip" id="reply-bar">
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:700; color:var(--p-green); font-size:11px;">Yanıtlanıyor</div>
+                <div id="reply-preview-text" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
+            </div>
+            <button class="icon-btn" onclick="clearReply()">✕</button>
+        </div>
+
+        <div class="emoji-strip" id="emoji-strip">
+            <span onclick="insertEmoji('😀')">😀</span><span onclick="insertEmoji('😂')">😂</span>
+            <span onclick="insertEmoji('❤️')">❤️</span><span onclick="insertEmoji('🔥')">🔥</span>
+            <span onclick="insertEmoji('👍')">👍</span><span onclick="insertEmoji('🙏')">🙏</span>
+            <span onclick="insertEmoji('😮')">😮</span><span onclick="insertEmoji('🎉')">🎉</span>
+            <span onclick="insertEmoji('😢')">😢</span><span onclick="insertEmoji('👏')">👏</span>
+        </div>
+
+        <div class="input-bar">
+            <div class="input-wrapper">
+                <button class="attach-btn" onclick="toggleEmojiStrip()">😊</button>
+                <button class="attach-btn" onclick="document.getElementById('file-picker').click()">📎</button>
+                <input type="file" id="file-picker" style="display:none" onchange="handleFileSelect(event)">
+                <input type="text" id="msg-input" placeholder="Mesaj..." oninput="emitTyping()" onkeypress="if(event.key==='Enter') send()">
+            </div>
+            <button class="voice-msg-btn" id="voice-msg-btn" onclick="toggleVoiceMessage()">🎤</button>
+            <button class="ptt-mini-btn" id="ptt-mini">🎙️</button>
+            <button class="send-btn" onclick="send()">➤</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODALLAR -->
+<div id="group-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-weight:800;font-size:18px;">Yeni Grup</span><button class="icon-btn" onclick="closeGroupModal()">✕</button></div>
+    <div class="box-card">
+        <input type="text" id="group-name-input" placeholder="Grup adı">
+        <input type="text" id="group-members-input" placeholder="Üye #Numaraları (virgülle ayır)">
+        <button class="primary-pill" onclick="createGroup()">Oluştur</button>
+    </div>
+    <div></div>
+</div>
+
+<div id="chat-settings-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-weight:800;font-size:18px;">Sohbet Ayarları</span><button class="icon-btn" onclick="closeChatSettingsModal()">✕</button></div>
+    <div class="box-card">
+        <div id="chat-settings-info" style="font-size:13px; color:#cbd5e1;"></div>
+        <button class="secondary-pill" id="mute-chat-btn" onclick="toggleMuteChat()">Sessize Al</button>
+        <button class="secondary-pill" id="block-chat-btn" onclick="toggleBlockChat()">Engelle</button>
+        <button class="danger-pill" onclick="clearChatHistory()">Sohbeti Temizle</button>
+    </div>
+    <div></div>
+</div>
+
+<div id="forward-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-weight:800;font-size:18px;">Mesajı İlet</span><button class="icon-btn" onclick="closeForwardModal()">✕</button></div>
+    <div class="box-card" id="forward-targets"></div>
+    <div></div>
+</div>
+
+<div id="starred-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-weight:800;font-size:18px;">Yıldızlı Mesajlar</span><button class="icon-btn" onclick="closeStarredModal()">✕</button></div>
+    <div class="box-card" id="starred-list"></div>
+    <div></div>
+</div>
+
+<div id="status-compose-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;"><span style="font-weight:800;font-size:18px;">Durum Paylaş</span><button class="icon-btn" onclick="closeStatusCompose()">✕</button></div>
+    <div class="box-card">
+        <textarea id="status-text-input" placeholder="Durumun ne?"></textarea>
+        <div style="display:flex; gap:10px; align-items:center; justify-content:space-between;">
+            <button class="secondary-pill" onclick="document.getElementById('status-img-picker').click()">🖼️ Fotoğraf</button>
+            <span id="status-img-name" style="font-size:12px; color:#94a3b8; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+            <input type="file" id="status-img-picker" accept="image/*" style="display:none" onchange="handleStatusImage(event)">
+        </div>
+        <button class="primary-pill" onclick="publishStatus()">Yayınla (24 Saat)</button>
+    </div>
+    <div></div>
+</div>
+
+<div id="status-view-modal" class="modal-backdrop">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div><div id="story-owner-name" style="font-weight:800;">İsim</div><div id="story-time" style="font-size:11px;color:#94a3b8;">Az önce</div></div>
+        <button class="icon-btn" onclick="closeStatusView()">✕</button>
+    </div>
+    <div class="story-viewer-body">
+        <img id="story-image" style="display:none;" alt="Durum">
+        <div id="story-text" style="font-size:20px; font-weight:700;"></div>
+    </div>
+    <div></div>
+</div>
+
+<div id="radio-modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="radio-badge" id="radio-badge">KANAL BOŞTA</div>
+        <div style="display:flex; gap:10px;">
+            <button class="icon-btn" id="mute-btn" onclick="toggleMute()">🔊</button>
+            <button class="icon-btn" onclick="closeRadio()">✕</button>
+        </div>
+    </div>
+    <div class="radio-center">
+        <div id="radio-target-name" style="font-size:28px;font-weight:800;">-</div>
+        <div class="meter-wrap"><div class="meter-bar" id="radio-meter"></div></div>
+        <button class="ptt-big-btn" id="ptt-big"><span style="font-size:34px;">📻</span><span id="ptt-label">BAS KONUŞ</span></button>
+    </div>
+    <div></div>
+</div>
+
+<div id="incoming-video-modal">
+    <div style="font-size:13px;color:#34d399;font-weight:700;">GELEN GÖRÜNTÜLÜ ARAMA</div>
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+        <div class="ring-avatar" id="incoming-avatar">?</div>
+        <div id="incoming-caller-name" style="font-size:26px;font-weight:800;">Kişi</div>
+    </div>
+    <div class="incoming-actions">
+        <button class="rej-btn" onclick="rejectVideoCall()">✕</button>
+        <button class="ans-btn" onclick="acceptVideoCall()">📹</button>
+    </div>
+</div>
+
+<div id="video-modal">
+    <video id="remote-video" autoplay playsinline></video>
+    <video id="local-video" autoplay muted playsinline></video>
+    <div class="video-top-bar">
+        <div><div id="video-peer-name" style="font-weight:800;">Kişi</div><div id="video-call-status" style="font-size:12px;color:#34d399;">Bağlanıyor...</div></div>
+        <button class="vc-btn" style="width:42px;height:42px;font-size:17px;" onclick="switchCamera()">🔄</button>
+    </div>
+    <div class="video-controls">
+        <button class="vc-btn" id="vc-mic-btn" onclick="toggleVideoMic()">🎙️</button>
+        <button class="vc-btn" id="vc-cam-btn" onclick="toggleVideoCam()">📷</button>
+        <button class="vc-btn hangup" onclick="endVideoCall(true)">📵</button>
+    </div>
+</div>
+
+<div id="lightbox" onclick="closeLightbox()"><img id="lightbox-img" alt="Önizleme"></div>
+
+<audio id="remote-audio" autoplay playsinline></audio>
+
+<nav id="bottom-nav">
+    <div class="nav-item active"><span>🏠</span><span>Sohbetler</span></div>
+    <div class="nav-item" onclick="openGroupModal()"><span>👥</span><span>Grup</span></div>
+    <div class="nav-item" onclick="openStatusCompose()"><span>⭕</span><span>Durum</span></div>
+    <div class="nav-item" onclick="addFriend()"><span>➕</span><span>Ekle</span></div>
+    <div class="nav-item" onclick="changeMyName()"><span>👤</span><span>Profil</span></div>
+</nav>
+
+<script>
+    let peer, myId, myName = localStorage.getItem('z_name') || "Kullanıcı";
+    let contacts = JSON.parse(localStorage.getItem('z_contacts') || "{}");
+    let groups = JSON.parse(localStorage.getItem('z_groups') || "{}");
+    let statuses = JSON.parse(localStorage.getItem('z_statuses') || "{}");
+    let prefs = JSON.parse(localStorage.getItem('z_prefs') || '{"muted":{},"blocked":{}}');
+    let activeChat = null, replyTo = null, forwardMsgObj = null, onlyStarred = false;
+    let conns = {}, pendingQueues = {}, pressTimer, incomingFileBuffers = {}, pendingStatusImg = null, lastTypingSent = 0;
+
+    let voiceRecorder = null, voiceChunks = [], isRecordingVoiceMsg = false;
+    let localStream = null, activeCallOut = null, isTransmitting = false, isMuted = false, audioCtx = null, meterRaf = null;
+    let videoCall = null, incomingVideoCall = null, videoStream = null, videoPeerId = null, isMicMuted = false, isCamOff = false, facingMode = "user";
+
+    function safeSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+    function saveAll() { safeSet('z_contacts', contacts); safeSet('z_groups', groups); safeSet('z_prefs', prefs); }
+    function sanitizePeerId(raw) { return String(raw || "").replace(/^#+/, "").replace(/[^a-zA-Z0-9_-]/g, "").replace(/^[_-]+|[_-]+$/g, ""); }
+    function generateCleanId() { return Math.floor(100000 + Math.random() * 900000).toString(); }
+
+    function syncViewportHeight() {
+        const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        document.body.style.height = h + "px"; document.body.style.minHeight = h + "px";
+        const area = document.getElementById('message-area');
+        if (area && activeChat) area.scrollTop = area.scrollHeight;
+    }
+
+    function explainMediaError(err, feature) {
+        const name = (err && err.name) || "Error";
+        if (!window.isSecureContext) return `${feature}: HTTPS gerekli.`;
+        if (name === "NotAllowedError") return `${feature}: İzin reddedildi.`;
+        if (name === "NotFoundError") return `${feature}: Donanım bulunamadı.`;
+        return `${feature}: ${name}`;
+    }
+
+    function flushQueue(peerId) {
+        const c = conns[peerId], q = pendingQueues[peerId];
+        if (!c || !c.open || !q || !q.length) return;
+        pendingQueues[peerId] = [];
+        q.forEach(pkt => { try { c.send(pkt); } catch (_) {} });
+    }
+
+    function connectPeer(idToUse) {
+        if (peer && !peer.destroyed) { try { peer.destroy(); } catch (_) {} }
+        myId = sanitizePeerId(idToUse);
+        if (!myId || !/^[a-zA-Z0-9]([a-zA-Z0-9_-]*[a-zA-Z0-9])?$/.test(myId)) myId = generateCleanId();
+        localStorage.setItem('z_peerid', myId);
+        document.getElementById('my-num-display').innerText = "#" + myId;
+
+        peer = new Peer(myId, { config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }] } });
+        peer.on('open', id => { myId = id; localStorage.setItem('z_peerid', myId); document.getElementById('my-num-display').innerText = "#" + myId; setStatus("Çevrimiçi"); Object.keys(pendingQueues).forEach(uid => { if (pendingQueues[uid]?.length) sendPacket(uid, null); }); });
+        peer.on('disconnected', () => { setStatus("Yeniden bağlanıyor..."); setTimeout(() => { try { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (_) {} }, 1500); });
+        peer.on('connection', c => setupConn(c));
+        peer.on('error', err => {
+            if (err.type === 'unavailable-id' || err.type === 'invalid-id') { const n = generateCleanId(); showNotify("ID Yenilendi", `#${n} alındı.`); connectPeer(n); return; }
+            if (err.type === 'peer-unavailable') { if (activeChat && activeChat.kind === 'dm') setStatus("Çevrimdışı (kuyrukta)"); return; }
+            showNotify("Peer", err.type || err.message || "Bağlantı hatası");
+        });
+        peer.on('call', call => {
+            const senderId = call.peer;
+            if (prefs.blocked[senderId]) { call.close(); return; }
+            ensureContact(senderId);
+            if (call.metadata && call.metadata.type === 'video') {
+                if (videoCall || incomingVideoCall) { call.close(); return; }
+                incomingVideoCall = call; videoPeerId = senderId;
+                document.getElementById('incoming-caller-name').innerText = contacts[senderId].name;
+                document.getElementById('incoming-avatar').innerText = (contacts[senderId].name[0] || "?").toUpperCase();
+                document.getElementById('incoming-video-modal').classList.add('open');
+                return;
+            }
+            call.answer();
+            setRadioBadge("SES ALINIYOR", "");
+            call.on('stream', s => { const a = document.getElementById('remote-audio'); a.srcObject = s; a.muted = isMuted; a.play().catch(() => {}); startLevelMeter(s, false); });
+            call.on('close', () => { stopLevelMeter(); setRadioBadge("KANAL BOŞTA", ""); });
+        });
+    }
+
+    function init() {
+        syncViewportHeight();
+        if (window.visualViewport) window.visualViewport.addEventListener('resize', syncViewportHeight);
+        window.addEventListener('resize', syncViewportHeight);
+        window.addEventListener('beforeunload', () => { if (peer && !peer.destroyed) peer.destroy(); });
+        if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => {});
+        connectPeer(localStorage.getItem('z_peerid') || generateCleanId());
+        bindPttButtons(); render();
+        setInterval(() => { if (peer && !peer.destroyed && !peer.disconnected) Object.keys(pendingQueues).forEach(uid => { if (pendingQueues[uid]?.length) sendPacket(uid, null); }); }, 5000);
+    }
+
+    function ensureContact(id) { if (!contacts[id]) contacts[id] = { name: "Kullanıcı " + id, history: [], pinnedId: null, unread: 0 }; }
+    function ensureGroup(gid, title = "Grup", members = []) { if (!groups[gid]) groups[gid] = { id: gid, name: title, members, history: [], pinnedId: null, unread: 0 }; }
+    function getChatObj(kind, id) { return kind === 'group' ? groups[id] : contacts[id]; }
+    function getRecipients(kind, id) {
+        if (kind === 'group') { const g = groups[id]; if (!g) return []; return [...new Set([...(g.members || []), g.creatorId].filter(Boolean).filter(x => x !== myId && !prefs.blocked[x]))]; }
+        return prefs.blocked[id] ? [] : [id];
+    }
+
+    function sendPacket(peerId, payload) {
+        if (!peerId || prefs.blocked[peerId]) return;
+        pendingQueues[peerId] = pendingQueues[peerId] || [];
+        if (payload && payload.kind !== 'typing') pendingQueues[peerId].push(payload);
+        const c = conns[peerId];
+        if (c && c.open) { flushQueue(peerId); if (payload && payload.kind === 'typing') { try { c.send(payload); } catch (_) {} } return; }
+        if (!peer || peer.destroyed) return;
+        if (peer.disconnected) { try { peer.reconnect(); } catch (_) {} return; }
+        if (!c || c._opening === false) setupConn(peer.connect(peerId, { reliable: true }));
+    }
+    function broadcastChatPacket(kind, id, payload) { getRecipients(kind, id).forEach(uid => sendPacket(uid, payload)); }
+
+    function setupConn(c) {
+        c._opening = true; conns[c.peer] = c;
+        c.on('open', () => {
+            c._opening = false;
+            if (activeChat && activeChat.kind === 'dm' && activeChat.id === c.peer) setStatus("Bağlı");
+            if (statuses[myId]) { try { c.send({ kind: 'status', status: statuses[myId] }); } catch (_) {} }
+            flushQueue(c.peer);
+        });
+        c.on('close', () => { c._opening = false; });
+        c.on('error', () => { c._opening = false; });
+        c.on('data', data => {
+            if (!data || typeof data !== "object") return;
+            const fromId = c.peer;
+            if (prefs.blocked[fromId]) return;
+            ensureContact(fromId);
+
+            if (data.kind === 'ack' && data.msgId) { const q = pendingQueues[fromId]; if (q) pendingQueues[fromId] = q.filter(p => p.id !== data.msgId); return; }
+            if (data.kind === 'typing') {
+                const tk = data.groupId ? 'group' : 'dm', ti = data.groupId || fromId;
+                if (activeChat && activeChat.kind === tk && activeChat.id === ti) {
+                    setStatus(contacts[fromId].name + (data.mode === 'voice' ? " ses kaydediyor..." : " yazıyor..."));
+                    clearTimeout(window._typingTimer); window._typingTimer = setTimeout(() => setStatus("Bağlı"), 1800);
+                }
+                return;
+            }
+            if (data.kind === 'receipt') {
+                const chat = data.groupId ? groups[data.groupId] : contacts[fromId]; if (!chat) return;
+                if (data.msgId === null && data.status === 'read') { chat.history.forEach(m => { if (m.s === 'me') m.status = 'read'; }); }
+                else { const msg = chat.history.find(m => m.id === data.msgId); if (msg) msg.status = data.status === 'read' ? 'read' : (msg.status !== 'read' ? 'delivered' : 'read'); }
+                saveAll(); renderMessages(); return;
+            }
+            if (data.kind === 'edit') {
+                const chat = data.groupId ? groups[data.groupId] : contacts[fromId], msg = chat && chat.history.find(m => m.id === data.msgId);
+                if (msg) { msg.t = data.t; msg.edited = true; saveAll(); renderMessages(); }
+                return;
+            }
+            if (data.kind === 'reaction') {
+                const chat = data.groupId ? groups[data.groupId] : contacts[fromId], msg = chat && chat.history.find(m => m.id === data.msgId);
+                if (msg) { msg.reactions = msg.reactions || {}; if (data.emoji) msg.reactions[fromId] = data.emoji; else delete msg.reactions[fromId]; saveAll(); renderMessages(); }
+                return;
+            }
+            if (data.kind === 'delete') {
+                const chat = data.groupId ? groups[data.groupId] : contacts[fromId]; if (!chat) return;
+                chat.history = chat.history.filter(m => m.id !== data.msgId); if (chat.pinnedId === data.msgId) chat.pinnedId = null;
+                saveAll(); renderPinned(); renderMessages(); render(); return;
+            }
+            if (data.kind === 'pin') { const chat = data.groupId ? groups[data.groupId] : contacts[fromId]; if (!chat) return; chat.pinnedId = data.msgId; saveAll(); renderPinned(); return; }
+            if (data.kind === 'group_invite' && data.group) {
+                const g = data.group; ensureGroup(g.id, g.name, g.members);
+                groups[g.id].name = g.name; groups[g.id].members = [...new Set([...(groups[g.id].members || []), ...(g.members || []), fromId])];
+                groups[g.id].creatorId = fromId; saveAll(); render(); showNotify("Grup", g.name + " grubuna eklendin."); return;
+            }
+            if (data.kind === 'status' && data.status) { statuses[fromId] = data.status; safeSet('z_statuses', statuses); render(); return; }
+            if (data.kind === 'sys') { if (data.code === "VIDEO_REJECT") { showNotify("Arama", "Reddedildi."); endVideoCall(false); } if (data.code === "VIDEO_END") endVideoCall(false); return; }
+
+            if (data.kind === 'msg') {
+                try { c.send({ kind: 'ack', msgId: data.id }); } catch (_) {}
+                const isGroup = Boolean(data.groupId), chatId = isGroup ? data.groupId : fromId;
+                if (isGroup) ensureGroup(chatId, data.groupName || "Grup", data.members || []);
+                const chat = getChatObj(isGroup ? 'group' : 'dm', chatId);
+                if (chat.history.some(m => m.id === data.id)) return;
+                const entry = { id: data.id, type: data.msgType || 'text', t: data.t || '', name: data.name, mime: data.mime, size: data.size, data: data.data, senderId: fromId, senderName: data.senderName || contacts[fromId].name, replyTo: data.replyTo || null, forwarded: Boolean(data.forwarded), reactions: {}, starred: false, s: 'them', ts: Date.now() };
+                chat.history.push(entry);
+                const isViewing = activeChat && activeChat.kind === (isGroup ? 'group' : 'dm') && activeChat.id === chatId;
+                if (!isViewing) chat.unread = (chat.unread || 0) + 1;
+                saveAll();
+                sendPacket(fromId, { kind: 'receipt', groupId: isGroup ? chatId : null, msgId: data.id, status: isViewing ? 'read' : 'delivered' });
+                if (isViewing) renderMessages();
+                else if (!prefs.muted[chatId]) showNotify(isGroup ? chat.name : contacts[fromId].name, entry.t || (entry.type === 'voice' ? "🎤 Sesli mesaj" : "📎 Dosya"));
+                render(); return;
+            }
+
+            if (data.kind === 'file_chunk') {
+                if (!incomingFileBuffers[data.fileId]) incomingFileBuffers[data.fileId] = { parts: new Array(data.total), received: 0, total: data.total, name: data.name, mime: data.mime, size: data.size, groupId: data.groupId || null, groupName: data.groupName || null, msgId: data.msgId, senderName: data.senderName || contacts[fromId].name };
+                const buf = incomingFileBuffers[data.fileId];
+                if (!buf.parts[data.index]) { buf.parts[data.index] = data.chunk; buf.received++; }
+                if (buf.received === buf.total) {
+                    const fullData = buf.parts.join(""); delete incomingFileBuffers[data.fileId];
+                    const isGroup = Boolean(buf.groupId), chatId = isGroup ? buf.groupId : fromId;
+                    if (isGroup) ensureGroup(chatId, buf.groupName || "Grup", []);
+                    const chat = getChatObj(isGroup ? 'group' : 'dm', chatId);
+                    chat.history.push({ id: buf.msgId, type: 'file', name: buf.name, mime: buf.mime, size: buf.size, data: fullData, senderId: fromId, senderName: buf.senderName, reactions: {}, starred: false, s: 'them', ts: Date.now() });
+                    saveAll(); renderMessages(); render();
+                }
+            }
+        });
+    }
+
+    function openGroupModal() { document.getElementById('group-modal').classList.add('open'); }
+    function closeGroupModal() { document.getElementById('group-modal').classList.remove('open'); }
+    function createGroup() {
+        const name = (document.getElementById('group-name-input').value || "").trim() || "Yeni Grup";
+        const members = (document.getElementById('group-members-input').value || "").split(',').map(x => sanitizePeerId(x)).filter(Boolean).filter(x => x !== myId);
+        const gid = "grp_" + Date.now().toString(36);
+        groups[gid] = { id: gid, name, members, creatorId: myId, history: [], pinnedId: null, unread: 0 };
+        saveAll(); closeGroupModal(); render();
+        members.forEach(uid => { ensureContact(uid); sendPacket(uid, { kind: 'group_invite', group: { id: gid, name, members: [...members, myId] } }); });
+        openChat('group', gid);
+    }
+
+    function emitTyping(mode = 'text') {
+        if (!activeChat) return;
+        const now = Date.now(); if (now - lastTypingSent < 1200) return; lastTypingSent = now;
+        broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'typing', mode, groupId: activeChat.kind === 'group' ? activeChat.id : null });
+    }
+
+    function send() {
+        const input = document.getElementById('msg-input'), t = input.value.trim();
+        if (!t || !activeChat) return;
+        const chat = getChatObj(activeChat.kind, activeChat.id);
+        const msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        const quote = replyTo ? { id: replyTo.id, senderName: replyTo.senderName, text: replyTo.t || replyTo.name || "Medya" } : null;
+        chat.history.push({ id: msgId, type: 'text', t, senderId: myId, senderName: myName, replyTo: quote, reactions: {}, starred: false, status: 'sent', s: 'me', ts: Date.now() });
+        saveAll();
+        broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'msg', id: msgId, msgType: 'text', t, senderName: myName, replyTo: quote, groupId: activeChat.kind === 'group' ? activeChat.id : null, groupName: activeChat.kind === 'group' ? chat.name : null, members: activeChat.kind === 'group' ? chat.members : null });
+        input.value = ""; clearReply(); renderMessages(); render();
+    }
+
+    function setReply(id) { const m = getChatObj(activeChat.kind, activeChat.id).history.find(x => x.id === id); if (!m) return; replyTo = m; document.getElementById('reply-preview-text').innerText = (m.senderName || "") + ": " + (m.t || m.name || "Medya"); document.getElementById('reply-bar').classList.add('open'); }
+    function clearReply() { replyTo = null; document.getElementById('reply-bar').classList.remove('open'); }
+
+    function editMsg(id) {
+        const chat = getChatObj(activeChat.kind, activeChat.id), m = chat.history.find(x => x.id === id);
+        if (!m || m.s !== 'me' || m.type !== 'text') return;
+        const nt = prompt("Mesajı düzenle:", m.t);
+        if (!nt || !nt.trim()) return;
+        m.t = nt.trim(); m.edited = true; saveAll();
+        broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'edit', groupId: activeChat.kind === 'group' ? activeChat.id : null, msgId: id, t: m.t });
+        renderMessages();
+    }
+
+    function copyMsg(id) {
+        const m = getChatObj(activeChat.kind, activeChat.id).history.find(x => x.id === id);
+        if (!m) return;
+        navigator.clipboard?.writeText(m.t || m.name || "").catch(() => {});
+        showNotify("Kopyalandı", "Mesaj panoya kopyalandı.");
+    }
+
+    function toggleStar(id) {
+        const chat = getChatObj(activeChat.kind, activeChat.id), m = chat.history.find(x => x.id === id);
+        if (!m) return; m.starred = !m.starred; saveAll(); renderMessages();
+    }
+
+    function openForwardModal(id) {
+        const m = getChatObj(activeChat.kind, activeChat.id).history.find(x => x.id === id);
+        if (!m) return; forwardMsgObj = m;
+        const box = document.getElementById('forward-targets'); box.innerHTML = "";
+        Object.keys(contacts).forEach(uid => {
+            const b = document.createElement('button'); b.className = 'secondary-pill'; b.innerText = "👤 " + contacts[uid].name;
+            b.onclick = () => forwardTo('dm', uid); box.appendChild(b);
+        });
+        Object.keys(groups).forEach(gid => {
+            const b = document.createElement('button'); b.className = 'secondary-pill'; b.innerText = "👥 " + groups[gid].name;
+            b.onclick = () => forwardTo('group', gid); box.appendChild(b);
+        });
+        document.getElementById('forward-modal').classList.add('open');
+    }
+    function closeForwardModal() { forwardMsgObj = null; document.getElementById('forward-modal').classList.remove('open'); }
+    function forwardTo(kind, id) {
+        if (!forwardMsgObj) return;
+        const chat = getChatObj(kind, id), msgId = "m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+        chat.history.push({ ...forwardMsgObj, id: msgId, senderId: myId, senderName: myName, forwarded: true, reactions: {}, status: 'sent', s: 'me', ts: Date.now() });
+        saveAll();
+        broadcastChatPacket(kind, id, { kind: 'msg', id: msgId, msgType: forwardMsgObj.type || 'text', t: forwardMsgObj.t || '', name: forwardMsgObj.name, mime: forwardMsgObj.mime, size: forwardMsgObj.size, data: forwardMsgObj.data, senderName: myName, forwarded: true, groupId: kind === 'group' ? id : null, groupName: kind === 'group' ? chat.name : null, members: kind === 'group' ? chat.members : null });
+        closeForwardModal(); showNotify("İletildi", chat.name + " sohbetine gönderildi."); render();
+    }
+
+    function openStarredModal() {
+        const box = document.getElementById('starred-list'); box.innerHTML = "";
+        let count = 0;
+        const scan = (obj, label) => Object.values(obj).forEach(ch => (ch.history || []).forEach(m => {
+            if (!m.starred) return; count++;
+            const d = document.createElement('div'); d.style.cssText = "padding:8px;border-radius:10px;background:rgba(255,255,255,0.06);font-size:13px;";
+            d.innerHTML = `<b>${label}: ${ch.name}</b><div>${m.t || m.name || "Medya"}</div>`; box.appendChild(d);
+        }));
+        scan(contacts, "Kişi"); scan(groups, "Grup");
+        if (!count) box.innerHTML = "<div style='font-size:13px;color:#94a3b8;'>Yıldızlı mesaj yok.</div>";
+        document.getElementById('starred-modal').classList.add('open');
+    }
+    function closeStarredModal() { document.getElementById('starred-modal').classList.remove('open'); }
+    function toggleStarredFilter() { onlyStarred = !onlyStarred; document.getElementById('starred-filter-btn').classList.toggle('active', onlyStarred); renderMessages(); }
+
+    function reactMsg(id, emoji) {
+        const chat = getChatObj(activeChat.kind, activeChat.id), m = chat.history.find(x => x.id === id); if (!m) return;
+        m.reactions = m.reactions || {};
+        const nextEmoji = m.reactions[myId] === emoji ? null : emoji;
+        if (nextEmoji) m.reactions[myId] = nextEmoji; else delete m.reactions[myId];
+        saveAll(); broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'reaction', groupId: activeChat.kind === 'group' ? activeChat.id : null, msgId: id, emoji: nextEmoji });
+        renderMessages();
+    }
+    function pinMsg(id) { const chat = getChatObj(activeChat.kind, activeChat.id); chat.pinnedId = chat.pinnedId === id ? null : id; saveAll(); broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'pin', groupId: activeChat.kind === 'group' ? activeChat.id : null, msgId: chat.pinnedId }); renderPinned(); }
+    function deleteMsg(id) { const chat = getChatObj(activeChat.kind, activeChat.id); chat.history = chat.history.filter(x => x.id !== id); if (chat.pinnedId === id) chat.pinnedId = null; saveAll(); broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'delete', groupId: activeChat.kind === 'group' ? activeChat.id : null, msgId: id }); renderPinned(); renderMessages(); render(); }
+    function renderPinned() { const b = document.getElementById('pinned-banner'), chat = activeChat && getChatObj(activeChat.kind, activeChat.id), m = chat && chat.pinnedId && chat.history.find(x => x.id === chat.pinnedId); if (!m) { b.classList.remove('open'); return; } document.getElementById('pinned-text').innerText = "📌 " + (m.t || m.name || "Medya"); b.classList.add('open'); }
+    function jumpToPinned() { const chat = getChatObj(activeChat.kind, activeChat.id), el = document.querySelector(`[data-msgid="${chat.pinnedId}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('highlight'); setTimeout(() => el.classList.remove('highlight'), 1200); } }
+    function toggleSearchBar() { const sb = document.getElementById('search-bar'); sb.classList.toggle('open'); document.getElementById('search-toggle-btn').classList.toggle('active', sb.classList.contains('open')); if (!sb.classList.contains('open')) { document.getElementById('search-input').value = ""; onlyStarred = false; document.getElementById('starred-filter-btn').classList.remove('active'); renderMessages(); } }
+    function toggleEmojiStrip() { document.getElementById('emoji-strip').classList.toggle('open'); }
+    function insertEmoji(e) { const i = document.getElementById('msg-input'); i.value += e; i.focus(); }
+
+    function openChatSettingsModal() {
+        if (!activeChat) return;
+        const id = activeChat.id, chat = getChatObj(activeChat.kind, id);
+        document.getElementById('chat-settings-info').innerText = `${chat.name} • ID: ${id}`;
+        document.getElementById('mute-chat-btn').innerText = prefs.muted[id] ? "Sesi Aç" : "Sessize Al";
+        document.getElementById('block-chat-btn').style.display = activeChat.kind === 'dm' ? 'block' : 'none';
+        document.getElementById('block-chat-btn').innerText = prefs.blocked[id] ? "Engeli Kaldır" : "Engelle";
+        document.getElementById('chat-settings-modal').classList.add('open');
+    }
+    function closeChatSettingsModal() { document.getElementById('chat-settings-modal').classList.remove('open'); }
+    function toggleMuteChat() { if (!activeChat) return; prefs.muted[activeChat.id] = !prefs.muted[activeChat.id]; saveAll(); openChatSettingsModal(); }
+    function toggleBlockChat() { if (!activeChat || activeChat.kind !== 'dm') return; prefs.blocked[activeChat.id] = !prefs.blocked[activeChat.id]; saveAll(); openChatSettingsModal(); }
+    function clearChatHistory() { if (!activeChat) return; const c = getChatObj(activeChat.kind, activeChat.id); c.history = []; c.pinnedId = null; saveAll(); closeChatSettingsModal(); renderPinned(); renderMessages(); render(); }
+
+    function openLightbox(src) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox').classList.add('open'); }
+    function closeLightbox() { document.getElementById('lightbox').classList.remove('open'); }
+
+    function handleFileSelect(ev) {
+        const file = ev.target.files && ev.target.files[0]; ev.target.value = ""; if (!file || !activeChat) return;
+        const r = new FileReader(); r.onload = () => {
+            const dataUrl = r.result, msgId = "f_" + Date.now(), fileId = msgId + "_" + Math.random().toString(36).slice(2, 6), chunkSize = 16000, total = Math.ceil(dataUrl.length / chunkSize), chat = getChatObj(activeChat.kind, activeChat.id);
+            for (let i = 0; i < total; i++) broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'file_chunk', fileId, msgId, name: file.name, mime: file.type || 'application/octet-stream', size: file.size, index: i, total, chunk: dataUrl.slice(i * chunkSize, (i + 1) * chunkSize), senderName: myName, groupId: activeChat.kind === 'group' ? activeChat.id : null, groupName: activeChat.kind === 'group' ? chat.name : null });
+            chat.history.push({ id: msgId, type: 'file', name: file.name, mime: file.type || 'application/octet-stream', size: file.size, data: dataUrl, senderId: myId, senderName: myName, reactions: {}, starred: false, status: 'sent', s: 'me', ts: Date.now() });
+            saveAll(); renderMessages(); render();
+        }; r.readAsDataURL(file);
+    }
+
+    async function toggleVoiceMessage() {
+        if (!activeChat) return;
+        const btn = document.getElementById('voice-msg-btn');
+        if (isRecordingVoiceMsg && voiceRecorder) { voiceRecorder.stop(); isRecordingVoiceMsg = false; btn.classList.remove('recording'); btn.innerText = "🎤"; return; }
+        try {
+            emitTyping('voice');
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            voiceChunks = []; voiceRecorder = new MediaRecorder(stream);
+            voiceRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) voiceChunks.push(e.data); };
+            voiceRecorder.onstop = () => {
+                stream.getTracks().forEach(t => t.stop());
+                if (!voiceChunks.length || !activeChat) return;
+                const blob = new Blob(voiceChunks, { type: voiceRecorder.mimeType || 'audio/webm' }), r = new FileReader();
+                r.onload = () => {
+                    const msgId = "v_" + Date.now(), chat = getChatObj(activeChat.kind, activeChat.id);
+                    chat.history.push({ id: msgId, type: 'voice', data: r.result, senderId: myId, senderName: myName, reactions: {}, starred: false, status: 'sent', s: 'me', ts: Date.now() });
+                    saveAll(); broadcastChatPacket(activeChat.kind, activeChat.id, { kind: 'msg', id: msgId, msgType: 'voice', data: r.result, senderName: myName, groupId: activeChat.kind === 'group' ? activeChat.id : null });
+                    renderMessages(); render();
+                }; r.readAsDataURL(blob);
+            };
+            voiceRecorder.start(); isRecordingVoiceMsg = true; btn.classList.add('recording'); btn.innerText = "⏹️";
+        } catch (err) { showNotify("Sesli Mesaj", explainMediaError(err, "Mikrofon")); }
+    }
+
+    function openStatusCompose() { pendingStatusImg = null; document.getElementById('status-text-input').value = ""; document.getElementById('status-img-name').innerText = ""; document.getElementById('status-compose-modal').classList.add('open'); }
+    function closeStatusCompose() { document.getElementById('status-compose-modal').classList.remove('open'); }
+    function handleStatusImage(e) { const f = e.target.files && e.target.files[0]; if (!f) return; document.getElementById('status-img-name').innerText = f.name; const r = new FileReader(); r.onload = () => pendingStatusImg = r.result; r.readAsDataURL(f); }
+    function publishStatus() { const text = document.getElementById('status-text-input').value.trim(); if (!text && !pendingStatusImg) return; const entry = { name: myName, text, img: pendingStatusImg, ts: Date.now() }; statuses[myId] = entry; safeSet('z_statuses', statuses); closeStatusCompose(); render(); Object.keys(contacts).forEach(uid => sendPacket(uid, { kind: 'status', status: entry })); }
+    function viewStatus(uid) { const st = statuses[uid]; if (!st) return; document.getElementById('story-owner-name').innerText = uid === myId ? myName : (contacts[uid] ? contacts[uid].name : st.name); document.getElementById('story-time').innerText = Math.max(1, Math.floor((Date.now() - st.ts) / 60000)) + " dk önce"; const img = document.getElementById('story-image'); if (st.img) { img.src = st.img; img.style.display = "block"; } else img.style.display = "none"; document.getElementById('story-text').innerText = st.text || ""; document.getElementById('status-view-modal').classList.add('open'); }
+    function closeStatusView() { document.getElementById('status-view-modal').classList.remove('open'); }
+
+    function bindPttButtons() { [document.getElementById('ptt-big'), document.getElementById('ptt-mini')].forEach(btn => { if (!btn) return; btn.addEventListener('pointerdown', e => { e.preventDefault(); startTransmit(); }); ['pointerup', 'pointercancel', 'pointerleave'].forEach(evt => btn.addEventListener(evt, () => { if (isTransmitting) stopTransmit(); })); }); }
+    async function startTransmit() {
+        if (!activeChat || activeChat.kind !== 'dm' || isTransmitting) return;
+        try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); isTransmitting = true; document.getElementById('ptt-big').classList.add('recording'); document.getElementById('ptt-mini').classList.add('recording'); document.getElementById('ptt-label').innerText = "YAYINDA..."; setRadioBadge("YAYINDA (TX)", "tx"); activeCallOut = peer.call(activeChat.id, localStream, { metadata: { type: 'ptt' } }); startLevelMeter(localStream, true); } catch (err) { stopTransmit(); showNotify("Telsiz", explainMediaError(err, "Mikrofon")); }
+    }
+    function stopTransmit() { isTransmitting = false; document.getElementById('ptt-big').classList.remove('recording'); document.getElementById('ptt-mini').classList.remove('recording'); document.getElementById('ptt-label').innerText = "BAS KONUŞ"; stopLevelMeter(); if (activeCallOut) { try { activeCallOut.close(); } catch (_) {} activeCallOut = null; } if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; } setRadioBadge("KANAL BOŞTA", ""); }
+    function startLevelMeter(stream, isTx) { stopLevelMeter(); try { const Ctx = window.AudioContext || window.webkitAudioContext; audioCtx = new Ctx(); const src = audioCtx.createMediaStreamSource(stream), analyser = audioCtx.createAnalyser(); analyser.fftSize = 256; src.connect(analyser); const data = new Uint8Array(analyser.frequencyBinCount), bar = document.getElementById('radio-meter'); bar.classList.toggle('tx', isTx); const tick = () => { analyser.getByteFrequencyData(data); let s = 0; for (let i = 0; i < data.length; i++) s += data[i]; bar.style.width = Math.min(100, Math.round((s / data.length) * 1.4)) + "%"; meterRaf = requestAnimationFrame(tick); }; tick(); } catch (_) {} }
+    function stopLevelMeter() { if (meterRaf) cancelAnimationFrame(meterRaf); meterRaf = null; if (audioCtx) { audioCtx.close().catch(() => {}); audioCtx = null; } const b = document.getElementById('radio-meter'); if (b) b.style.width = "0%"; }
+    function setRadioBadge(t, c) { const e = document.getElementById('radio-badge'); e.innerText = t; e.className = "radio-badge" + (c ? " " + c : ""); }
+    function toggleMute() { isMuted = !isMuted; document.getElementById('remote-audio').muted = isMuted; document.getElementById('mute-btn').innerText = isMuted ? "🔇" : "🔊"; }
+    function openRadio() { if (!activeChat || activeChat.kind !== 'dm') { showNotify("Telsiz", "Birebir sohbette açılır."); return; } document.getElementById('radio-target-name').innerText = contacts[activeChat.id].name; document.getElementById('radio-modal').classList.add('open'); }
+    function closeRadio() { if (isTransmitting) stopTransmit(); document.getElementById('radio-modal').classList.remove('open'); }
+
+    async function startVideoCall() {
+        if (!activeChat || activeChat.kind !== 'dm' || videoCall) return;
+        try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true }); videoStream = stream; videoPeerId = activeChat.id; document.getElementById('local-video').srcObject = stream; document.getElementById('video-peer-name').innerText = contacts[activeChat.id].name; document.getElementById('video-call-status').innerText = "Aranıyor..."; document.getElementById('video-modal').classList.add('open'); attachVideoCall(peer.call(activeChat.id, stream, { metadata: { type: 'video' } })); } catch (err) { showNotify("Görüntülü Arama", explainMediaError(err, "Kamera")); }
+    }
+    async function acceptVideoCall() {
+        if (!incomingVideoCall) return; const call = incomingVideoCall; incomingVideoCall = null; document.getElementById('incoming-video-modal').classList.remove('open');
+        try { const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true }); videoStream = stream; videoPeerId = call.peer; document.getElementById('local-video').srcObject = stream; document.getElementById('video-peer-name').innerText = contacts[call.peer].name; document.getElementById('video-call-status').innerText = "Bağlandı"; document.getElementById('video-modal').classList.add('open'); call.answer(stream); attachVideoCall(call); } catch (err) { call.close(); showNotify("Arama", explainMediaError(err, "Kamera")); }
+    }
+    function rejectVideoCall() { if (incomingVideoCall) { sendPacket(incomingVideoCall.peer, { kind: 'sys', code: 'VIDEO_REJECT' }); incomingVideoCall.close(); incomingVideoCall = null; } document.getElementById('incoming-video-modal').classList.remove('open'); }
+    function attachVideoCall(call) { videoCall = call; call.on('stream', s => { document.getElementById('remote-video').srcObject = s; document.getElementById('video-call-status').innerText = "Canlı"; }); call.on('close', () => endVideoCall(false)); }
+    function endVideoCall(notify) { if (notify && videoPeerId) sendPacket(videoPeerId, { kind: 'sys', code: 'VIDEO_END' }); if (videoCall) { try { videoCall.close(); } catch (_) {} videoCall = null; } if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; } document.getElementById('video-modal').classList.remove('open'); videoPeerId = null; }
+    function toggleVideoMic() { if (!videoStream) return; isMicMuted = !isMicMuted; videoStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted); document.getElementById('vc-mic-btn').classList.toggle('off', isMicMuted); document.getElementById('vc-mic-btn').innerText = isMicMuted ? "🔇" : "🎙️"; }
+    function toggleVideoCam() { if (!videoStream) return; isCamOff = !isCamOff; videoStream.getVideoTracks().forEach(t => t.enabled = !isCamOff); document.getElementById('vc-cam-btn').classList.toggle('off', isCamOff); document.getElementById('vc-cam-btn').innerText = isCamOff ? "🚫" : "📷"; }
+    async function switchCamera() { if (!videoStream || !videoCall) return; facingMode = facingMode === "user" ? "environment" : "user"; const ns = await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: false }); const nt = ns.getVideoTracks()[0], ot = videoStream.getVideoTracks()[0]; if (ot) { videoStream.removeTrack(ot); ot.stop(); } videoStream.addTrack(nt); document.getElementById('local-video').srcObject = videoStream; const sender = videoCall.peerConnection && videoCall.peerConnection.getSenders().find(s => s.track && s.track.kind === 'video'); if (sender) await sender.replaceTrack(nt); }
+
+    function setStatus(t) { const e = document.getElementById('conn-status'); if (e) e.innerText = t; }
+    function formatBytes(b) { if (!b) return ""; if (b < 1024) return b + " B"; if (b < 1048576) return (b / 1024).toFixed(1) + " KB"; return (b / 1048576).toFixed(1) + " MB"; }
+    function previewMsg(m) { if (!m) return "Sohbeti başlat..."; if (m.type === 'voice') return "🎤 Sesli mesaj"; if (m.type === 'file') return "📎 " + m.name; return m.t || ""; }
+
+    function render() {
+        const list = document.getElementById('chat-list'), stories = document.getElementById('stories-area');
+        const q = (document.getElementById('list-search-input').value || "").trim().toLowerCase();
+        list.innerHTML = ""; stories.innerHTML = "";
+        const hasMyStory = Boolean(statuses[myId]);
+        const myS = document.createElement('div'); myS.className = 'story-item'; myS.onclick = () => hasMyStory ? viewStatus(myId) : openStatusCompose();
+        myS.innerHTML = `<div class="story-circle ${hasMyStory ? 'has-story' : ''}"><div>${(myName[0] || 'B').toUpperCase()}</div><span class="story-plus-badge" onclick="event.stopPropagation();openStatusCompose();">+</span></div><span style="font-size:11px">Durumum</span>`;
+        stories.appendChild(myS);
+        const grpS = document.createElement('div'); grpS.className = 'story-item'; grpS.onclick = openGroupModal;
+        grpS.innerHTML = `<div class="story-circle group"><div>👥</div></div><span style="font-size:11px">Grup</span>`;
+        stories.appendChild(grpS);
+
+        Object.keys(groups).forEach(gid => {
+            const g = groups[gid]; if (q && !g.name.toLowerCase().includes(q)) return;
+            const d = document.createElement('div'); d.className = 'chat-item'; d.onclick = () => openChat('group', gid);
+            const badge = g.unread ? `<span class="badge-count">${g.unread}</span>` : '';
+            d.innerHTML = `<div class="story-circle group" style="width:50px;height:50px;"><div>👥</div></div><div style="flex:1;overflow:hidden;"><div style="font-weight:700">${g.name} ${prefs.muted[gid] ? '🔇' : ''}</div><div style="font-size:13px;color:var(--txt-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${previewMsg(g.history[g.history.length-1])}</div></div>${badge}`;
+            list.appendChild(d);
+        });
+
+        Object.keys(contacts).forEach(id => {
+            const c = contacts[id]; if (q && !c.name.toLowerCase().includes(q)) return;
+            const hasS = Boolean(statuses[id]), initCh = (c.name[0] || "?").toUpperCase();
+            const s = document.createElement('div'); s.className = 'story-item'; s.onclick = () => hasS ? viewStatus(id) : openChat('dm', id);
+            s.innerHTML = `<div class="story-circle ${hasS ? 'has-story' : ''}"><div>${initCh}</div></div><span style="font-size:11px">${c.name.split(' ')[0]}</span>`;
+            stories.appendChild(s);
+            const d = document.createElement('div'); d.className = 'chat-item';
+            d.ondblclick = e => { e.stopPropagation(); handleRename(id); };
+            d.ontouchstart = () => { pressTimer = setTimeout(() => handleRename(id), 900); };
+            d.ontouchend = () => clearTimeout(pressTimer);
+            d.onclick = () => openChat('dm', id);
+            const badge = c.unread ? `<span class="badge-count">${c.unread}</span>` : '';
+            d.innerHTML = `<div class="story-circle ${hasS ? 'has-story' : ''}" style="width:50px;height:50px;"><div>${initCh}</div></div><div style="flex:1;overflow:hidden;"><div style="font-weight:700">${c.name} ${prefs.muted[id] ? '🔇' : ''} ${prefs.blocked[id] ? '🚫' : ''}</div><div style="font-size:13px;color:var(--txt-m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${previewMsg(c.history[c.history.length-1])}</div></div>${badge}`;
+            list.appendChild(d);
+        });
+    }
+
+    function openChat(kind, id) {
+        const chat = getChatObj(kind, id); if (!chat) return;
+        activeChat = { kind, id }; clearReply(); chat.unread = 0; saveAll();
+        document.getElementById('target-name').innerText = chat.name;
+        document.getElementById('target-avatar').innerText = kind === 'group' ? "👥" : (chat.name[0] || "?").toUpperCase();
+        document.getElementById('list-view').classList.add('hidden-left'); document.getElementById('chat-view').classList.remove('hidden-right');
+        document.getElementById('app-header').style.display = "none"; document.getElementById('bottom-nav').style.display = "none";
+        if (kind === 'dm') {
+            if (!conns[id] && !prefs.blocked[id]) setupConn(peer.connect(id, { reliable: true }));
+            setStatus(prefs.blocked[id] ? "Engellendi" : (conns[id] && conns[id].open ? "Bağlı" : "Bağlanıyor..."));
+            sendPacket(id, { kind: 'receipt', groupId: null, msgId: null, status: 'read' });
+        } else { setStatus(((chat.members || []).length + 1) + " üye"); (chat.members || []).forEach(uid => { if (!conns[uid] && !prefs.blocked[uid]) setupConn(peer.connect(uid, { reliable: true })); }); }
+        renderPinned(); renderMessages(); syncViewportHeight();
+    }
+
+    function closeChat() { closeRadio(); endVideoCall(false); document.getElementById('list-view').classList.remove('hidden-left'); document.getElementById('chat-view').classList.add('hidden-right'); document.getElementById('app-header').style.display = "flex"; document.getElementById('bottom-nav').style.display = "flex"; activeChat = null; render(); }
+
+    function renderMessages() {
+        const area = document.getElementById('message-area'); area.innerHTML = ""; if (!activeChat) return;
+        const chat = getChatObj(activeChat.kind, activeChat.id), q = (document.getElementById('search-input').value || "").trim().toLowerCase();
+        chat.history.forEach(m => {
+            if (onlyStarred && !m.starred) return;
+            if (q && !(m.t || m.name || "").toLowerCase().includes(q)) return;
+            const d = document.createElement('div'); d.className = `msg ${m.s === 'me' ? 'me' : 'them'}`; d.setAttribute('data-msgid', m.id || '');
+            if (m.forwarded) { const fw = document.createElement('div'); fw.className = 'msg-sender'; fw.innerText = "↗ İletildi"; d.appendChild(fw); }
+            if (activeChat.kind === 'group' && m.s !== 'me') { const sn = document.createElement('div'); sn.className = 'msg-sender'; sn.innerText = m.senderName || "Üye"; d.appendChild(sn); }
+            if (m.replyTo) { const rq = document.createElement('div'); rq.className = 'msg-quote'; rq.innerText = `${m.replyTo.senderName}: ${m.replyTo.text}`; d.appendChild(rq); }
+            if (m.type === 'voice') { const a = document.createElement('audio'); a.controls = true; a.src = m.data; d.appendChild(a); }
+            else if (m.type === 'file') {
+                if (m.mime && m.mime.startsWith('image/')) { const img = document.createElement('img'); img.className = 'msg-img'; img.src = m.data; img.onclick = () => openLightbox(m.data); d.appendChild(img); }
+                const card = document.createElement('div'); card.className = 'file-card'; card.innerHTML = `<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📎 ${m.name}</div><div style="font-size:11px;opacity:0.8;">${formatBytes(m.size)}</div></div><a class="file-dl" href="${m.data}" download="${m.name}">İndir</a>`; d.appendChild(card);
+            } else { const txt = document.createElement('div'); txt.innerText = m.t; d.appendChild(txt); }
+            if (m.reactions && Object.keys(m.reactions).length) {
+                const rr = document.createElement('div'); rr.className = 'reactions-row'; const counts = {}; Object.values(m.reactions).forEach(e => counts[e] = (counts[e] || 0) + 1);
+                Object.entries(counts).forEach(([e, n]) => { const p = document.createElement('span'); p.className = 'reaction-pill'; p.innerText = n > 1 ? `${e} ${n}` : e; rr.appendChild(p); }); d.appendChild(rr);
+            }
+            const meta = document.createElement('div'); meta.className = 'msg-meta';
+            const tick = m.s === 'me' ? (m.status === 'read' ? '<span class="tick-read">✓✓</span>' : (m.status === 'delivered' ? '<span>✓✓</span>' : '<span>✓</span>')) : '';
+            meta.innerHTML = `${m.starred ? '<span>⭐</span>' : ''}${m.edited ? '<span>düzenlendi</span>' : ''}<span>${new Date(m.ts || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>${tick}`; d.appendChild(meta);
+            const acts = document.createElement('div'); acts.className = 'msg-actions';
+            acts.innerHTML = `
+                <button class="msg-chip-btn" onclick="setReply('${m.id}')">↩</button>
+                <button class="msg-chip-btn" onclick="reactMsg('${m.id}','❤️')">❤️</button>
+                <button class="msg-chip-btn" onclick="reactMsg('${m.id}','😂')">😂</button>
+                <button class="msg-chip-btn" onclick="openForwardModal('${m.id}')">↗</button>
+                <button class="msg-chip-btn" onclick="toggleStar('${m.id}')">⭐</button>
+                <button class="msg-chip-btn" onclick="copyMsg('${m.id}')">📋</button>
+                ${m.s === 'me' && m.type === 'text' ? `<button class="msg-chip-btn" onclick="editMsg('${m.id}')">✏️</button>` : ''}
+                <button class="msg-chip-btn" onclick="pinMsg('${m.id}')">📌</button>
+                <button class="msg-chip-btn" onclick="deleteMsg('${m.id}')">🗑️</button>
+            `;
+            d.appendChild(acts); area.appendChild(d);
+        });
+        area.scrollTop = area.scrollHeight;
+    }
+
+    function handleRename(id) { const n = prompt("Yeni isim:", contacts[id].name); if (n && n.trim()) { contacts[id].name = n.trim(); saveAll(); render(); } }
+    function addFriend() { const raw = prompt("Arkadaşının #Numarası:"); if (!raw) return; const id = sanitizePeerId(raw); if (!id) { showNotify("Hata", "Geçersiz ID."); return; } const name = prompt("Takma isim:") || ("Kullanıcı " + id); ensureContact(id); contacts[id].name = name.trim(); saveAll(); render(); }
+    function changeMyName() { const n = prompt("Kendi ismini belirle:", myName); if (n && n.trim()) { myName = n.trim(); localStorage.setItem('z_name', myName); render(); } }
+    function toggleTheme() { const b = document.body; b.setAttribute('data-theme', b.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'); }
+    function showNotify(name, msg) { const t = document.getElementById('toast'); t.innerHTML = `<b>${name}:</b> ${msg}`; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 3200); }
+
+    init();
+</script>
+</body>
+</html>
